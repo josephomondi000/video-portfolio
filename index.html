@@ -23,6 +23,7 @@ h4 span{color:#888;font-weight:400;margin-left:6px}
 .split .grid.tall{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}
 .play{position:relative;display:block;width:100%;aspect-ratio:16/9;padding:0;border:0;background:#1a1a1a center/cover no-repeat;cursor:pointer;color:#fff}
 .v .play{aspect-ratio:9/16}
+.wide-short .play{aspect-ratio:16/9;background-color:#000;background-size:contain}
 .play::before{content:"\25B6";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:2rem;background:rgba(0,0,0,.25)}
 .play iframe{position:absolute;inset:0;width:100%;height:100%;border:0;z-index:2;background:#000}
 .card h5{font-size:.92rem;font-weight:500;margin:8px 0 2px}
@@ -213,7 +214,7 @@ footer{margin-top:60px;border-top:1px solid #444;padding-top:16px}
 const YOUTUBE = [
 
 /* ---------- MOTION GRAPHICS & 3D ---------- */
-{ name:'Motion Graphics & 3D', split:true, groups:[
+{ name:'Motion Graphics & 3D', split:false, continuous:true, groups:[
   { name:'', long:[
     ['XVKIgxLau1M','Sandy Intro 2'],
     ['voMUcAgwwAg','Motion Graphics & 3D — Video 2'],
@@ -638,9 +639,9 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''
 const PLAT = {i:'Instagram', f:'Facebook', fw:'Facebook'};
 const BASE_TITLE = "Joseph's Portfolio";
 
-function ytCard(id,title,short){
+function ytCard(id,title,short,wide=false){
   const link = (short ? 'https://www.youtube.com/shorts/' : 'https://www.youtube.com/watch?v=') + id;
-  return `<article class="card${short?' v':''}">
+  return `<article class="card${short?(wide?' wide-short':' v'):''}">
     <button class="play" data-id="${id}" aria-label="Play: ${esc(title)}" style="background-image:url(https://i.ytimg.com/vi/${id}/hqdefault.jpg)"></button>
     <h5>${esc(title)}</h5><small><a href="${link}" target="_blank" rel="noopener">Open on YouTube</a></small></article>`;
 }
@@ -659,7 +660,7 @@ function reelCard(t,id,title){
   return `<article class="card">${media}<h5>${esc(title)}</h5><small><a href="${link}" target="_blank" rel="noopener">Open on ${PLAT[t]}</a></small></article>`;
 }
 
-function ytGroup(g, split, scroll){
+function ytGroup(g, split, scroll, continuous=false){
   if(g.items){
     const head = g.name ? `<h4>${esc(g.name)}<span>${g.items.length}</span></h4>` : '';
     const cards = g.items.map(i => (i[0]==='yt'||i[0]==='ys') ? ytCard(i[1],i[2],i[0]==='ys') : reelCard(i[0],i[1],i[2])).join('');
@@ -669,6 +670,7 @@ function ytGroup(g, split, scroll){
   const head = g.name ? `<h4>${esc(g.name)}<span>${L.length+S.length}</span></h4>` : '';
   const longHtml = L.map(i=>ytCard(i[0],i[1],false)).join('');
   const shortHtml = S.map(i=>ytCard(i[0],i[1],true)).join('');
+  if(continuous) return head + `<div class="grid">${longHtml}${S.map(i=>ytCard(i[0],i[1],true,true)).join('')}</div>`;
   const shortCls = 'grid tall' + (scroll ? ' hscroll' : '');
   if(split && L.length && S.length){
     return head + `<div class="split">
@@ -724,9 +726,9 @@ function renderSection(sec, sub){
     let idx = sec.groups.findIndex(g=>slug(g.name)===sub);
     if(idx<0) idx = 0;
     html += subnav(page, sec.groups.map(g=>g.name), idx);
-    html += ytGroup(sec.groups[idx], sec.split, sec.scrollShorts);
+    html += ytGroup(sec.groups[idx], sec.split, sec.scrollShorts, sec.continuous);
   } else {
-    html += sec.groups.map(g=>ytGroup(g,sec.split,sec.scrollShorts)).join('');
+    html += sec.groups.map(g=>ytGroup(g,sec.split,sec.scrollShorts,sec.continuous)).join('');
   }
   return html;
 }
