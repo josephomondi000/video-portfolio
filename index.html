@@ -119,6 +119,22 @@ footer{margin-top:60px;border-top:1px solid #444;padding-top:16px}
     column-gap: 12px;
   }
 }
+
+/* Single foreground video player */
+#video-dialog{color:#fff;background:#101010;border:1px solid #444;border-radius:12px;padding:16px;width:min(1100px,94vw);max-width:94vw;max-height:94dvh;overflow:auto}
+#video-dialog::backdrop{background:rgba(0,0,0,.88)}
+#video-dialog .player-head{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:12px}
+#video-dialog h2{font-size:1rem;margin:0;padding:0;border:0}
+#video-close{color:white;background:#292929;border:1px solid #666;border-radius:6px;font-size:24px;line-height:1;padding:8px 12px;cursor:pointer}
+#video-stage{width:100%;aspect-ratio:16/9;max-height:72dvh;background:#000}
+#video-stage iframe{width:100%;height:100%;border:0;display:block}
+#video-dialog p{margin:12px 0 0;font-size:.85rem}
+body.video-open{overflow:hidden}
+.gallery-controls{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px}
+.gallery-controls button{background:#292929;color:#fff;border:1px solid #666;border-radius:6px;padding:10px 16px;cursor:pointer;font:inherit}
+.gallery-controls button:disabled{opacity:.35;cursor:default}
+#video-count{color:#bbb;font-size:.9rem;text-align:center}
+@media(max-width:420px){.gallery-controls button{padding:8px 10px}}
 </style>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
 
@@ -150,6 +166,16 @@ footer{margin-top:60px;border-top:1px solid #444;padding-top:16px}
   <p class="contact">josephomondi000@gmail.com</p>
 </footer>
 </main>
+<dialog id="video-dialog" aria-labelledby="video-title">
+  <div class="player-head"><h2 id="video-title">Video</h2><button id="video-close" type="button" aria-label="Close video">&times;</button></div>
+  <div id="video-stage"></div>
+  <div class="gallery-controls" aria-label="Video gallery navigation">
+    <button id="video-prev" type="button">&#8592; Previous</button>
+    <span id="video-count" aria-live="polite"></span>
+    <button id="video-next" type="button">Next &#8594;</button>
+  </div>
+  <p><a id="video-source" target="_blank" rel="noopener">Open original video</a></p>
+</dialog>
 
 <script>
 /* =====================================================================
@@ -784,13 +810,64 @@ function route(){
 window.addEventListener('hashchange', route);
 route();
 
-/* YouTube loads when clicked */
-document.addEventListener('click',e=>{
-  const b=e.target.closest('button.play'); if(!b||b.querySelector('iframe')) return;
+/* One foreground YouTube player at a time; destroy it on close. */
+const videoDialog = document.getElementById('video-dialog');
+const videoStage = document.getElementById('video-stage');
+let returnFocus = null;
+let gallery = [], galleryIndex = -1;
+const prevVideo = document.getElementById('video-prev');
+const nextVideo = document.getElementById('video-next');
+function showGalleryVideo(index){
+  if(index<0 || index>=gallery.length) return;
+  galleryIndex=index;
+  const b=gallery[index];
+  returnFocus=b;
+  const card=b.closest('.card');
+  const title=card.querySelector('h5').textContent;
+  document.getElementById('video-title').textContent=title;
+  document.getElementById('video-source').href=card.querySelector('small a').href;
+  document.getElementById('video-count').textContent=`${index+1} / ${gallery.length}`;
+  prevVideo.disabled=index===0;
+  nextVideo.disabled=index===gallery.length-1;
+  videoStage.replaceChildren();
   const f=document.createElement('iframe');
-  f.src='https://www.youtube-nocookie.com/embed/'+b.dataset.id+'?autoplay=1&rel=0';
-  f.allow='autoplay; encrypted-media; picture-in-picture'; f.allowFullscreen=true;
-  b.appendChild(f);
+  f.src='https://www.youtube-nocookie.com/embed/'+b.dataset.id+'?autoplay=1&rel=0&playsinline=1';
+  f.title=title;
+  f.allow='autoplay; encrypted-media; picture-in-picture; fullscreen'; f.allowFullscreen=true;
+  videoStage.appendChild(f);
+}
+prevVideo.addEventListener('click',()=>showGalleryVideo(galleryIndex-1));
+nextVideo.addEventListener('click',()=>showGalleryVideo(galleryIndex+1));
+videoDialog.addEventListener('keydown',e=>{
+  if(e.key==='ArrowLeft'||e.key==='ArrowRight'){
+    e.preventDefault(); showGalleryVideo(galleryIndex+(e.key==='ArrowRight'?1:-1));
+  }
+});
+function stopVideo(){
+  videoStage.replaceChildren();
+  document.body.classList.remove('video-open');
+  if(returnFocus && returnFocus.isConnected) returnFocus.focus({preventScroll:true});
+  returnFocus = null;
+  gallery=[]; galleryIndex=-1;
+}
+function closeVideo(){
+  if(videoDialog.open) videoDialog.close();
+  stopVideo();
+}
+videoDialog.addEventListener('close',()=>{if(!videoDialog.open) stopVideo();});
+videoDialog.addEventListener('cancel',e=>{e.preventDefault();closeVideo();});
+document.getElementById('video-close').addEventListener('click',closeVideo);
+videoDialog.addEventListener('click',e=>{if(e.target===videoDialog){const r=videoDialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closeVideo();}});
+window.addEventListener('hashchange',closeVideo);
+document.addEventListener('click',e=>{
+  const b=e.target.closest('button.play'); if(!b) return;
+  closeVideo();
+  // Reset any background social embeds so existing playback stops.
+  document.querySelectorAll('#out iframe').forEach(old=>{const fresh=old.cloneNode(false);old.replaceWith(fresh);});
+  gallery=Array.from(document.querySelectorAll('#out button.play'));
+  showGalleryVideo(gallery.indexOf(b));
+  videoDialog.showModal();
+  document.body.classList.add('video-open');
 });
 </script>
 </body>
