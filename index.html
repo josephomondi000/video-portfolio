@@ -184,7 +184,7 @@ body.video-open{overflow:hidden}
    The site has a menu at the top. Each button opens its own page:
    Home, one page per section in the YOUTUBE list, and Reels.
    The menu and the Home cards build themselves from the lists below.
-   Page order is the order of the lists. Sections with more than one
+   Page order is controlled by PAGE_ORDER in the MENU + ROUTER section. Sections with more than one
    named group (Podcasts, Client work) and the Reels page get small
    tabs to switch between groups.
 
@@ -207,8 +207,8 @@ body.video-open{overflow:hidden}
         { name:'Group name', long:[ ['VIDEO_ID','Title'] ], shorts:[ ] },
 
    ADD A NEW SECTION (example: Motion graphics or 3D)
-   Add this block to the YOUTUBE list, in the position you want it to
-   appear in the menu. Use split:true to show long form and shorts
+   Add this block to the YOUTUBE list and add its slug to PAGE_ORDER
+   in the position you want it to appear in the menu. Use split:true to show long form and shorts
    side by side (like Map animations). Use split:false for a plain list.
         {
           name:'Motion graphics', split:true,
@@ -718,22 +718,24 @@ function subnav(page, names, active){
 }
 
 function renderHome(){
-  const tiles = YOUTUBE.map(s=>{
+  const reelCount = REELS.reduce((n,g)=>n+g.items.length,0);
+  const reelTile = `<a class="tile" href="#reels"><div class="thumb empty"><i class="fa-solid fa-film"></i></div><div class="t"><b>Reels</b><span>${reelCount} reels</span></div></a>`;
+  const tiles = PAGES.filter(p=>p.id!=='home').map(p=>{
+    if(p.id==='reels') return reelTile;
+    const s = p.sec;
     const g = s.groups[0];
     const yt1 = g.items && g.items.find(i=>i[0]==='yt'||i[0]==='ys');
     const first = (g.long&&g.long[0]) || (g.shorts&&g.shorts[0]) || (yt1 && [yt1[1]]);
     const thumb = first ? `style="background-image:url(https://i.ytimg.com/vi/${first[0]}/hqdefault.jpg)"` : '';
     return `<a class="tile" href="#${slug(s.name)}"><div class="thumb" ${thumb}></div><div class="t"><b>${esc(s.name)}</b><span>${countSection(s)} videos</span></div></a>`;
   }).join('');
-  const reelCount = REELS.reduce((n,g)=>n+g.items.length,0);
-  const reelTile = `<a class="tile" href="#reels"><div class="thumb empty"><i class="fa-solid fa-film"></i></div><div class="t"><b>Reels</b><span>${reelCount} reels</span></div></a>`;
   return `<header class="intro">
       <h2 style="margin-top:12px">Hello, I'm Joseph</h2>
       <p class="about">I edit videos for podcasts, brands and channels, and I create motion graphics, 3D animations, map animations and wildlife explainers. Pick a page below to see my work, or get in touch if you'd like to make something together.</p>
       <a class="cta" href="mailto:josephomondi000@gmail.com?subject=Video%20project">Work with me</a>
     </header>
     <h3>Browse my work</h3>
-    <div class="tiles">${tiles}${reelTile}</div>
+    <div class="tiles">${tiles}</div>
     <h3>My channels</h3>
     <ul class="channels">
       <li><a href="https://www.youtube.com/@earthorb000" target="_blank" rel="noopener"><i class="fa-brands fa-youtube" aria-hidden="true"></i> Earth Orb (YouTube)</a></li>
@@ -783,9 +785,12 @@ function processEmbeds(){
 }
 
 /* ---------- MENU + ROUTER ---------- */
-const PAGES = [{id:'home', label:'Home'}]
-  .concat(YOUTUBE.map(s=>({id:slug(s.name), label:s.name, sec:s})))
-  .concat([{id:'reels', label:'Reels'}]);
+const PAGE_ORDER = ['podcasts','map-animations','reels','paid-media','client-work','wildlife','events','other','motion-graphics-3d'];
+const PAGES = [{id:'home', label:'Home'}].concat(PAGE_ORDER.map(id=>{
+  if(id==='reels') return {id, label:'Reels'};
+  const sec = YOUTUBE.find(s=>slug(s.name)===id);
+  return {id, label:sec.name, sec};
+}));
 
 document.getElementById('nav').innerHTML =
   PAGES.map(p=>`<a href="#${p.id}" data-page="${p.id}">${esc(p.label)}</a>`).join('');
